@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "VideoProject": {
+      "title": "Video Project",
+      "description": "An AI-coded programmatic video project with resolution, FPS, duration, and deterministic Canvas/JS render code.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Project title (1-120 chars)." },
+        "prompt": { "type": "string", "description": "Natural language prompt describing the video (0-4000 chars)." },
+        "style": {
+          "type": "string",
+          "enum": ["KINETIC", "CINEMATIC", "NEON_CYBER", "MINIMAL_GEO", "PARTICLE_FX", "DATA_VIZ", "SHADER_ART", "CUSTOM"]
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["LANDSCAPE_16_9", "PORTRAIT_9_16", "SQUARE_1_1", "SOCIAL_4_5", "ULTRAWIDE_21_9", "CUSTOM"]
+        },
+        "width": { "type": "integer", "description": "Canvas render width in pixels (128-7680)." },
+        "height": { "type": "integer", "description": "Canvas render height in pixels (128-4320)." },
+        "fps": { "type": "integer", "description": "Target frames per second (1-120)." },
+        "durationSec": { "type": "number", "description": "Total video duration in seconds (0.5-3600.0)." },
+        "engineCode": { "type": "string", "description": "Executable JavaScript Canvas render program." },
+        "accentHex": { "type": "string", "description": "Primary accent hex color." },
+        "bgHex": { "type": "string", "description": "Background hex color." },
+        "sceneCount": { "type": "integer", "description": "Number of scenes in this video project." },
+        "version": { "type": "integer", "description": "Iteration version counter." },
+        "starred": { "type": "boolean", "description": "Whether the project is starred." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "prompt", "style", "aspectRatio", "width", "height", "fps", "durationSec", "engineCode", "sceneCount", "version", "starred", "createdAt", "updatedAt"]
+    },
+    "VideoScene": {
+      "title": "Video Scene",
+      "description": "An individual coded scene within a multi-scene video project.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "projectId": { "type": "string", "description": "Parent project document ID." },
+        "orderIndex": { "type": "integer", "description": "Zero-based scene playback index." },
+        "title": { "type": "string", "description": "Scene title." },
+        "prompt": { "type": "string", "description": "Prompt for this scene." },
+        "durationSec": { "type": "number", "description": "Scene duration in seconds." },
+        "transition": {
+          "type": "string",
+          "enum": ["CUT", "CROSSFADE", "SLIDE_LEFT", "ZOOM_IN", "GLITCH", "WIPE"]
+        },
+        "code": { "type": "string", "description": "Scene JS draw function code." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "projectId", "orderIndex", "title", "prompt", "durationSec", "transition", "code", "createdAt", "updatedAt"]
+    },
+    "ApiKeyEntry": {
+      "title": "API Key Entry",
+      "description": "A hashed API key metadata record for authenticating requests to the local CodeFrame REST API.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "label": { "type": "string", "description": "Human-readable key label." },
+        "keyPrefix": { "type": "string", "description": "Public display prefix of the API key." },
+        "keyHash": { "type": "string", "description": "SHA-256 hex digest of the API key." },
+        "scope": {
+          "type": "string",
+          "enum": ["READ_ONLY", "GENERATE", "FULL_ACCESS"]
+        },
+        "enabled": { "type": "boolean", "description": "Whether the key is active." },
+        "requestCount": { "type": "integer", "description": "Count of requests made with this key." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "label", "keyPrefix", "keyHash", "scope", "enabled", "requestCount", "createdAt", "updatedAt"]
+    },
+    "ApiRequestLog": {
+      "title": "API Request Log",
+      "description": "Audit log entry for requests handled by the embedded CodeFrame REST API server.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "method": {
+          "type": "string",
+          "enum": ["GET", "POST", "DELETE", "OPTIONS"]
+        },
+        "endpoint": { "type": "string", "description": "Requested endpoint path." },
+        "statusCode": { "type": "integer", "description": "HTTP status code." },
+        "latencyMs": { "type": "integer", "description": "Request latency in milliseconds." },
+        "summary": { "type": "string", "description": "Short request summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Log timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "method", "endpoint", "statusCode", "latencyMs", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "Per-user AI-coded video projects."
+    },
+    "/users/{userId}/projects/{projectId}/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/VideoScene" },
+      "description": "Per-project ordered coded video scenes."
+    },
+    "/users/{userId}/apiKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/ApiKeyEntry" },
+      "description": "Per-user hashed API keys for the local CodeFrame API."
+    },
+    "/users/{userId}/apiLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ApiRequestLog" },
+      "description": "Per-user REST API request log entries."
+    }
+  }
+}

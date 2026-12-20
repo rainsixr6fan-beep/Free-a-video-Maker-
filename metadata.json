@@ -1,0 +1,6 @@
+{
+  "name": "CodeFrame",
+  "description": "AI programmatic video studio that codes animated videos with live preview, multi-scene sequencing, REST API endpoints, and unlimited projects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

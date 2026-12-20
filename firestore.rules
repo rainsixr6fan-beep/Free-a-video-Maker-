@@ -1,0 +1,206 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStyle(style) {
+      return style in ['KINETIC', 'CINEMATIC', 'NEON_CYBER', 'MINIMAL_GEO', 'PARTICLE_FX', 'DATA_VIZ', 'SHADER_ART', 'CUSTOM'];
+    }
+
+    function isValidAspectRatio(ratio) {
+      return ratio in ['LANDSCAPE_16_9', 'PORTRAIT_9_16', 'SQUARE_1_1', 'SOCIAL_4_5', 'ULTRAWIDE_21_9', 'CUSTOM'];
+    }
+
+    function isValidTransition(t) {
+      return t in ['CUT', 'CROSSFADE', 'SLIDE_LEFT', 'ZOOM_IN', 'GLITCH', 'WIPE'];
+    }
+
+    function isValidScope(scope) {
+      return scope in ['READ_ONLY', 'GENERATE', 'FULL_ACCESS'];
+    }
+
+    function isValidMethod(method) {
+      return method in ['GET', 'POST', 'DELETE', 'OPTIONS'];
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.prompt is string && data.prompt.size() <= 4000 &&
+        data.style is string && isValidStyle(data.style) &&
+        data.aspectRatio is string && isValidAspectRatio(data.aspectRatio) &&
+        data.width is int && data.width >= 128 && data.width <= 7680 &&
+        data.height is int && data.height >= 128 && data.height <= 4320 &&
+        data.fps is int && data.fps >= 1 && data.fps <= 120 &&
+        (data.durationSec is float || data.durationSec is int) && data.durationSec >= 0.5 && data.durationSec <= 3600.0 &&
+        data.engineCode is string && data.engineCode.size() >= 1 && data.engineCode.size() <= 200000 &&
+        (!('accentHex' in data) || (data.accentHex is string && data.accentHex.size() <= 16)) &&
+        (!('bgHex' in data) || (data.bgHex is string && data.bgHex.size() <= 16)) &&
+        data.sceneCount is int && data.sceneCount >= 1 && data.sceneCount <= 500 &&
+        data.version is int && data.version >= 1 && data.version <= 100000 &&
+        data.starred is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScene(data, userId, projectId) {
+      return data.userId is string && data.userId == userId &&
+        data.projectId is string && data.projectId == projectId &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 1000 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.prompt is string && data.prompt.size() <= 2000 &&
+        (data.durationSec is float || data.durationSec is int) && data.durationSec >= 0.5 && data.durationSec <= 600.0 &&
+        data.transition is string && isValidTransition(data.transition) &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 100000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidApiKey(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+        data.keyPrefix is string && data.keyPrefix.size() >= 4 && data.keyPrefix.size() <= 24 &&
+        data.keyHash is string && data.keyHash.size() == 64 &&
+        data.scope is string && isValidScope(data.scope) &&
+        data.enabled is bool &&
+        data.requestCount is int && data.requestCount >= 0 && data.requestCount <= 1000000000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidApiLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.method is string && isValidMethod(data.method) &&
+        data.endpoint is string && data.endpoint.size() >= 1 && data.endpoint.size() <= 200 &&
+        data.statusCode is int && data.statusCode >= 100 && data.statusCode <= 599 &&
+        data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 120000 &&
+        data.summary is string && data.summary.size() <= 240 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(projectId);
+      allow create: if isOwner(userId) &&
+        isValidId(projectId) &&
+        incoming().keys().hasAll([
+          'userId', 'title', 'prompt', 'style', 'aspectRatio',
+          'width', 'height', 'fps', 'durationSec', 'engineCode',
+          'sceneCount', 'version', 'starred', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'prompt', 'style', 'aspectRatio',
+          'width', 'height', 'fps', 'durationSec', 'engineCode',
+          'accentHex', 'bgHex', 'sceneCount', 'version', 'starred',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidProject(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'prompt', 'style', 'aspectRatio', 'width', 'height',
+          'fps', 'durationSec', 'engineCode', 'accentHex', 'bgHex',
+          'sceneCount', 'version', 'starred', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(projectId);
+
+      match /scenes/{sceneId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidId(sceneId) &&
+          incoming().keys().hasAll([
+            'userId', 'projectId', 'orderIndex', 'title', 'prompt',
+            'durationSec', 'transition', 'code', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'projectId', 'orderIndex', 'title', 'prompt',
+            'durationSec', 'transition', 'code', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidScene(incoming(), userId, projectId);
+        allow update: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidId(sceneId) &&
+          isValidScene(incoming(), userId, projectId) &&
+          incoming().userId == existing().userId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderIndex', 'title', 'prompt', 'durationSec', 'transition', 'code', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+      }
+    }
+
+    match /users/{userId}/apiKeys/{keyId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(keyId);
+      allow create: if isOwner(userId) &&
+        isValidId(keyId) &&
+        incoming().keys().hasAll([
+          'userId', 'label', 'keyPrefix', 'keyHash', 'scope',
+          'enabled', 'requestCount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'label', 'keyPrefix', 'keyHash', 'scope',
+          'enabled', 'requestCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidApiKey(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(keyId) &&
+        isValidApiKey(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().keyPrefix == existing().keyPrefix &&
+        incoming().keyHash == existing().keyHash &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'label', 'scope', 'enabled', 'requestCount', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(keyId);
+    }
+
+    match /users/{userId}/apiLogs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow create: if isOwner(userId) &&
+        isValidId(logId) &&
+        incoming().keys().hasAll([
+          'userId', 'method', 'endpoint', 'statusCode', 'latencyMs', 'summary', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'method', 'endpoint', 'statusCode', 'latencyMs', 'summary', 'createdAt'
+        ]) &&
+        isValidApiLog(incoming(), userId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+  }
+}
